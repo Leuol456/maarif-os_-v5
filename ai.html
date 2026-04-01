@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maarif OS v3.1</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        #chat-window::-webkit-scrollbar { width: 6px; }
+        #chat-window::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+        .animate-fade-up { animation: fadeUp 0.35s ease-out; }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        pre { background: #0f172a; padding: 1rem; border-radius: 0.75rem; overflow-x: auto; font-family: monospace; font-size: 0.85rem; margin-top: 0.5rem; border: 1px solid #334155; }
+        code { color: #38bdf8; }
+    </style>
+</head>
+<body class="bg-[#020617] text-slate-300 min-h-screen flex items-center justify-center p-4 font-sans">
+
+    <div class="w-full max-w-4xl bg-[#0b1120] border border-slate-800/60 rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col h-[90vh]">
+        
+        <div class="p-6 border-b border-slate-800/50 bg-[#0b1120]/80 backdrop-blur-xl flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-3 h-3 rounded-full bg-cyan-500 shadow-[0_0_12px_#06b6d4]"></div>
+                <div>
+                    <h1 class="text-lg font-black tracking-widest bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent uppercase">Maarif OS</h1>
+                    <p id="key-status" class="text-[9px] text-slate-500 font-mono tracking-tighter uppercase">Initializing...</p>
+                </div>
+            </div>
+            <button id="key-btn" class="bg-slate-800/50 hover:bg-slate-700/50 px-4 py-2 rounded-2xl transition-all border border-slate-700 text-xs font-bold text-slate-300 flex items-center gap-2">
+                <span>🔑</span> Update Access Key
+            </button>
+        </div>
+
+        <div id="chat-window" class="flex-1 overflow-y-auto p-8 flex flex-col gap-8">
+            <div class="flex flex-col gap-2 max-w-[85%] self-start animate-fade-up">
+                <span class="text-[10px] font-bold text-cyan-500 tracking-[0.2em] uppercase">System</span>
+                <div class="bg-slate-900/50 p-5 rounded-3xl rounded-tl-none border border-slate-800/50 text-sm leading-relaxed text-slate-400 italic">
+                    Welcome to Maarif. The core is currently running Gemini 3.1 Flash. Please authenticate using your API key to enable full neural processing.
+                </div>
+            </div>
+        </div>
+
+        <div class="p-6 bg-[#0b1120] border-t border-slate-800/50">
+            <div class="relative flex items-center gap-3 bg-slate-900/50 p-2 rounded-[2rem] border border-slate-800/50 focus-within:border-cyan-500/50 transition-all">
+                <input type="text" id="user-input" 
+                       placeholder="Enter coordinates or query..." 
+                       class="flex-1 bg-transparent px-5 py-3 text-sm focus:outline-none placeholder:text-slate-600 text-slate-200">
+                
+                <button id="send-btn" class="bg-cyan-600 hover:bg-cyan-500 text-white w-12 h-12 rounded-full flex items-center justify-center transition-all shadow-lg shadow-cyan-900/40 active:scale-90">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                </button>
+            </div>
+            <div class="flex justify-center gap-4 mt-4">
+                <span class="text-[8px] text-slate-700 tracking-[0.3em] uppercase">V3.1 Stable</span>
+                <span class="text-[8px] text-slate-700 tracking-[0.3em] uppercase">End-to-End Latency: Optimized</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const chatWindow = document.getElementById('chat-window');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const keyBtn = document.getElementById('key-btn');
+        const keyStatus = document.getElementById('key-status');
+
+        // 1. KEY MANAGEMENT
+        let API_KEY = localStorage.getItem('maarif_key_v3') || "";
+
+        function refreshStatus() {
+            if (API_KEY) {
+                keyStatus.innerText = "Neural Link: ACTIVE // 256-bit Auth";
+                keyStatus.className = "text-[9px] text-cyan-400 font-mono tracking-tighter uppercase";
+            } else {
+                keyStatus.innerText = "Neural Link: OFFLINE // Awaiting Key";
+                keyStatus.className = "text-[9px] text-rose-500 font-mono tracking-tighter uppercase";
+            }
+        }
+        refreshStatus();
+
+        keyBtn.addEventListener('click', () => {
+            const vaultEntry = prompt("Paste your Gemini API Key here:", API_KEY);
+            if (vaultEntry !== null) {
+                API_KEY = vaultEntry.trim();
+                localStorage.setItem('maarif_key_v3', API_KEY);
+                refreshStatus();
+            }
+        });
+
+        // 2. MESSAGE RENDERING (With Basic Markdown Support)
+        function appendMessage(role, text) {
+            const isUser = role === 'user';
+            const container = document.createElement('div');
+            container.className = `flex flex-col gap-2 max-w-[85%] ${isUser ? 'self-end items-end' : 'self-start'} animate-fade-up`;
+            
+            const label = isUser ? 'COMMAND' : 'MAARIF';
+            const labelStyle = isUser ? 'text-slate-500' : 'text-cyan-500';
+            const bubbleStyle = isUser 
+                ? 'bg-cyan-900/20 text-cyan-100 rounded-[2rem] rounded-tr-none border-cyan-800/30' 
+                : 'bg-slate-900/80 text-slate-200 rounded-[2rem] rounded-tl-none border-slate-800';
+
+            // Very basic markdown for code blocks and bold
+            let formattedText = text
+                .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n/g, '<br>');
+
+            container.innerHTML = `
+                <span class="text-[10px] font-black tracking-[0.2em] ${labelStyle}">${label}</span>
+                <div class="p-5 rounded-3xl border shadow-xl text-sm leading-relaxed ${bubbleStyle}">
+                    ${formattedText}
+                </div>
+            `;
+            chatWindow.appendChild(container);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        // 3. AI COMMUNICATION (Gemini 3 Flash)
+        async function getGeminiResponse(prompt) {
+            if (!API_KEY) return "IDENTITY VERIFICATION FAILED: Access key required. Please click 'Update Access Key'.";
+
+            // UPDATED ENDPOINT FOR 2026
+            const MODEL = "gemini-3-flash-preview"; 
+            const URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`;
+            
+            try {
+                const response = await fetch(URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }]
+                    })
+                });
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error?.message || "Protocol Failure");
+
+                return data.candidates[0].content.parts[0].text;
+            } catch (err) {
+                return `CRITICAL ERROR: ${err.message}`;
+            }
+        }
+
+        // 4. ACTION HANDLER
+        async function handleAction() {
+            const query = userInput.value.trim();
+            if (!query) return;
+
+            appendMessage('user', query);
+            userInput.value = '';
+
+            const loaderId = "loader-" + Date.now();
+            const loader = document.createElement('div');
+            loader.id = loaderId;
+            loader.className = "text-[10px] text-cyan-500 font-mono animate-pulse mt-2 flex items-center gap-2";
+            loader.innerHTML = `<span class="w-1.5 h-1.5 bg-cyan-500 rounded-full"></span> PROCESSING REQUEST...`;
+            chatWindow.appendChild(loader);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+
+            const result = await getGeminiResponse(query);
+            
+            if(document.getElementById(loaderId)) document.getElementById(loaderId).remove();
+            appendMessage('maarif', result);
+        }
+
+        sendBtn.addEventListener('click', handleAction);
+        userInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleAction(); });
+    </script>
+</body>
+</html>
